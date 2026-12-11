@@ -64,6 +64,18 @@ Homebridge runs as a background service outside your login session, so it cannot
 
 The earlier pyatv version is gone: pyatv speaks AirPlay 1 and cannot play to a stereo pair. If you ran its installer, you can delete `~/.beachfm/venv` and `~/.beachfm/beachfm`.
 
+## Standalone Mac app (no Music app)
+
+`app/` is a menu-bar app that plays the stream itself (AVPlayer) and sends it over AirPlay 2. Build and install it into `~/Applications` (Command Line Tools are enough):
+
+```bash
+bash app/build.sh
+```
+
+Click the radio icon in the menu bar. The panel has the AirPlay picker (choose the stereo pair), Play/Stop and "Open at login". The app serves the same `/start`, `/stop`, `/status` and `/state` endpoints on the `port` from `~/.beachfm/config.json`, so the Homebridge switch works unchanged. Run either the app or the Python agent, not both. To switch to the app, unload the agent: `launchctl bootout gui/$(id -u)/jp.beachfm.agent`.
+
+Limits: macOS has no public API for picking an AirPlay speaker in code, so you choose the pair once in the picker after each launch of the app. Stop and start reuse the same player, so the choice should hold while the app runs. `speakers`, `volume` and `/devices` are Music-agent features only; set volume on the HomePods. The app buffers 10 s ahead to ride out network dips.
+
 ## Raspberry Pi plan
 
 The Pi has no Music app, so it uses **OwnTone** (open-source AirPlay 2 sender, runs on Raspberry Pi OS):

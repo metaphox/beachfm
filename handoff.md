@@ -27,6 +27,9 @@
    - The watchdog restarts only after two failed checks in a row.
    - Homebridge timeouts raised: curl `-m 120`, `command_timeout` 125000.
 
+5. Mac test passed with the Music agent after two AppleScript fixes (reserved word `st`; selected speakers read via `whose selected is true`).
+6. Standalone menu-bar app in `app/` (AVPlayer + AVRoutePickerView, same HTTP endpoints). Private AirPlay routing APIs (`AVOutputContext`, `AVOutputDeviceDiscoverySession`) return no devices without Apple entitlements, so the speaker is chosen in the picker after each launch. HTTP control and the TuneIn fallback were tested; playback to the HomePod pair through the picker has not been tested yet.
+
 ## Open questions
 
 - Is the fix working? Not yet tested on the Mac.
