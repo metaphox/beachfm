@@ -239,6 +239,9 @@ final class Panel: NSViewController {
         title.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         serverLabel.textColor = .secondaryLabelColor
         serverLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        serverLabel.preferredMaxLayoutWidth = 260
+        serverLabel.lineBreakMode = .byWordWrapping
+        serverLabel.maximumNumberOfLines = 0
         playButton.keyEquivalent = "\r"
         let quit = NSButton(title: "Quit", target: NSApp, action: #selector(NSApplication.terminate(_:)))
 
@@ -344,14 +347,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 DispatchQueue.main.async {
                     switch state {
                     case .ready: self?.panel.showServer("Control: http://127.0.0.1:\(port)")
-                    case .failed(let error): self?.panel.showServer("Port \(port) unavailable: \(error.localizedDescription)")
+                    case .failed(let error): self?.panel.showServer(Self.serverFailure(port, error))
                     default: break
                     }
                 }
             })
         } catch {
-            panel.showServer("Port \(port) unavailable: \(error.localizedDescription)")
+            panel.showServer(Self.serverFailure(port, error))
         }
+    }
+
+    private static func serverFailure(_ port: UInt16, _ error: Error) -> String {
+        if case NWError.posix(.EADDRINUSE) = error {
+            return "Siri control off: port \(port) is taken by another program (the Python agent?). Playback here still works."
+        }
+        return "Siri control off: \(error.localizedDescription)"
     }
 }
 
