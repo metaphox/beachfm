@@ -1,0 +1,8 @@
+{
+  "speakers": ["Living Room"],
+  "volume": 35,
+  "stream_url": "https://shonanbeachfm.out.airtime.pro/shonanbeachfm_c",
+  "tunein_id": "s8138",
+  "port": 8789,
+  "watchdog_interval": 20
+}
