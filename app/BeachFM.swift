@@ -214,9 +214,14 @@ final class ControlServer {
 
 @MainActor
 final class Panel: NSViewController {
+    nonisolated static let width: CGFloat = 300
+    nonisolated static let padding: CGFloat = 18
+    nonisolated static let contentWidth = width - 2 * padding
+
     let radio: Radio
-    private let statusLabel = NSTextField(labelWithString: "")
-    private let serverLabel = NSTextField(labelWithString: "")
+    private let statusDot = NSView()
+    private let statusLabel = Panel.wrappingLabel("", size: NSFont.systemFontSize)
+    private let serverLabel = Panel.wrappingLabel("", size: NSFont.smallSystemFontSize, color: .secondaryLabelColor)
     private lazy var playButton = NSButton(title: "Play", target: self, action: #selector(togglePlay))
     private lazy var loginBox = NSButton(checkboxWithTitle: "Open at login", target: self, action: #selector(toggleLogin))
 
@@ -227,40 +232,99 @@ final class Panel: NSViewController {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
+    static func wrappingLabel(_ text: String, size: CGFloat, weight: NSFont.Weight = .regular,
+                              color: NSColor = .labelColor, width: CGFloat = contentWidth) -> NSTextField {
+        let label = NSTextField(wrappingLabelWithString: text)
+        label.font = .systemFont(ofSize: size, weight: weight)
+        label.textColor = color
+        label.preferredMaxLayoutWidth = width
+        label.isSelectable = false
+        return label
+    }
+
     override func loadView() {
-        let picker = AVRoutePickerView()
-        picker.player = radio.player
-        picker.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([picker.widthAnchor.constraint(equalToConstant: 28),
-                                     picker.heightAnchor.constraint(equalToConstant: 28)])
-        let speakerRow = NSStackView(views: [picker, NSTextField(labelWithString: "Speaker (AirPlay)")])
+        let title = Self.wrappingLabel("Shonan Beach FM", size: 15, weight: .semibold)
+        let subtitle = Self.wrappingLabel("湘南ビーチFM · 78.9 MHz", size: NSFont.smallSystemFontSize,
+                                          color: .secondaryLabelColor)
+        let header = NSStackView(views: [title, subtitle])
+        header.orientation = .vertical
+        header.alignment = .leading
+        header.spacing = 2
 
-        let title = NSTextField(labelWithString: "Shonan Beach FM 78.9")
-        title.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
-        serverLabel.textColor = .secondaryLabelColor
-        serverLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        serverLabel.preferredMaxLayoutWidth = 260
-        serverLabel.lineBreakMode = .byWordWrapping
-        serverLabel.maximumNumberOfLines = 0
+        statusDot.wantsLayer = true
+        statusDot.layer?.cornerRadius = 4
+        statusDot.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([statusDot.widthAnchor.constraint(equalToConstant: 8),
+                                     statusDot.heightAnchor.constraint(equalToConstant: 8)])
+        statusLabel.preferredMaxLayoutWidth = Self.contentWidth - 16
+        let statusRow = NSStackView(views: [statusDot, statusLabel])
+        statusRow.alignment = .centerY
+        statusRow.spacing = 8
+
+        playButton.controlSize = .large
+        playButton.bezelStyle = .push
         playButton.keyEquivalent = "\r"
-        let quit = NSButton(title: "Quit", target: NSApp, action: #selector(NSApplication.terminate(_:)))
 
-        let stack = NSStackView(views: [title, statusLabel, speakerRow, playButton, loginBox, serverLabel, quit])
+        let quit = NSButton(title: "Quit", target: NSApp, action: #selector(NSApplication.terminate(_:)))
+        quit.controlSize = .small
+        let footer = NSStackView(views: [loginBox, NSView(), quit])
+        footer.distribution = .fill
+
+        let separator = NSBox()
+        separator.boxType = .separator
+
+        let stack = NSStackView(views: [header, statusRow, speakerCard, playButton, separator, footer, serverLabel])
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 10
-        stack.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 14, right: 16)
+        stack.spacing = 14
+        stack.setCustomSpacing(10, after: separator)
+        stack.edgeInsets = NSEdgeInsets(top: Self.padding, left: Self.padding, bottom: Self.padding, right: Self.padding)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.widthAnchor.constraint(equalToConstant: Self.width).isActive = true
+        for fullWidth in [header, speakerCard, playButton, separator, footer, serverLabel] as [NSView] {
+            fullWidth.widthAnchor.constraint(equalToConstant: Self.contentWidth).isActive = true
+        }
         view = stack
         refresh()
     }
 
+    private lazy var speakerCard: NSView = {
+        let picker = AVRoutePickerView()
+        picker.player = radio.player
+        picker.isRoutePickerButtonBordered = false
+        picker.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([picker.widthAnchor.constraint(equalToConstant: 32),
+                                     picker.heightAnchor.constraint(equalToConstant: 32)])
+        let textWidth = Self.contentWidth - 2 * 12 - 32 - 10
+        let text = NSStackView(views: [
+            Self.wrappingLabel("Speaker", size: NSFont.systemFontSize, weight: .medium, width: textWidth),
+            Self.wrappingLabel("Click the AirPlay icon and choose the HomePod pair. The choice holds until Beach FM quits.",
+                               size: NSFont.smallSystemFontSize, color: .secondaryLabelColor, width: textWidth),
+        ])
+        text.orientation = .vertical
+        text.alignment = .leading
+        text.spacing = 2
+        let row = NSStackView(views: [picker, text])
+        row.alignment = .centerY
+        row.spacing = 10
+        row.edgeInsets = NSEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
+        row.wantsLayer = true
+        row.layer?.cornerRadius = 10
+        row.layer?.backgroundColor = NSColor.quaternaryLabelColor.withAlphaComponent(0.08).cgColor
+        let card = row
+        return card
+    }()
+
     func refresh() {
         guard isViewLoaded else { return }
-        statusLabel.stringValue = switch (radio.wantOn, radio.isPlaying) {
-        case (true, true): "Playing"
-        case (true, false): "Connecting…"
-        default: radio.lastError.map { "Off — \($0)" } ?? "Off"
+        let (text, color): (String, NSColor) = switch (radio.wantOn, radio.isPlaying, radio.lastError) {
+        case (true, true, _): ("Playing", .systemGreen)
+        case (true, false, _): ("Connecting…", .systemOrange)
+        case (false, _, let error?): ("Off: \(error)", .systemRed)
+        default: ("Off", .tertiaryLabelColor)
         }
+        statusLabel.stringValue = text
+        statusDot.layer?.backgroundColor = color.cgColor
         playButton.title = radio.wantOn ? "Stop" : "Play"
         loginBox.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
